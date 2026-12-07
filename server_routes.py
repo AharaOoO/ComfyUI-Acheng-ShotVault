@@ -262,6 +262,9 @@ def schedule_next_queue_head(remaining_shots: list[int]) -> bool:
     """Clone currently running graph and enqueue next remaining shots at front (`number = -server.number`)."""
     if not remaining_shots:
         return False
+    if str(os.environ.get("SHOTVAULT_DISABLE_AUTO_QUEUE") or "").strip().lower() in ("1", "true", "yes", "on"):
+        LOGGER.info("ShotVault: auto-queue disabled via SHOTVAULT_DISABLE_AUTO_QUEUE.")
+        return False
     try:
         from server import PromptServer  # type: ignore
     except ImportError:
@@ -493,6 +496,33 @@ def _build_project_state_payload(project_name: str) -> dict[str, Any]:
     }
 
 
+def handle_repair_seam_request(data: dict[str, Any]) -> dict[str, Any]:
+    """Thread-safe single-seam FuzzPuppy preview repair worker (runs off the aiohttp event loop)."""
+    from .core.seam_repair_bridge import repair_shot_seam_preview
+
+    project = str(data.get("project") or "MyH3Film")
+    root = resolve_output_root(project)
+    lock = _get_assemble_lock(root)
+    with lock:
+        store = VaultStore(root)
+        res = repair_shot_seam_preview(
+            store=store,
+            shot_index=int(data["shot_index"]),
+            take_id=data.get("take_id"),
+            mode=str(data.get("mode") or "rife"),
+            rife_bridge_frames=int(data.get("rife_bridge_frames") or 5),
+            rife_backend=str(data.get("rife_backend") or "auto"),
+            preserve_duration=bool(data.get("preserve_duration", False)),
+            max_search_sec=float(data.get("max_search_sec", 0.5)),
+            structure_threshold=float(data.get("structure_threshold", 0.38)),
+            coverage_threshold=float(data.get("coverage_threshold", 0.08)),
+            release_seconds=float(data.get("release_seconds", 0.8)),
+            retry_policy=str(data.get("retry_policy") or "off"),
+        )
+        res["state"] = _build_project_state_payload(project)
+        return res
+
+
 def register_routes() -> None:
     """Register `/shotvault/*` REST endpoints and `on_prompt` reset handler on `PromptServer.instance`."""
     global _ROUTES_REGISTERED
@@ -639,27 +669,9 @@ def register_routes() -> None:
 
     @routes.post("/shotvault/repair-seam")
     async def repair_seam_route(request):
-        from .core.seam_repair_bridge import repair_shot_seam_preview
-
-        data = await request.json()
-        project = data.get("project", "MyH3Film")
-        store = VaultStore(resolve_output_root(project))
         try:
-            res = repair_shot_seam_preview(
-                store=store,
-                shot_index=int(data["shot_index"]),
-                take_id=data.get("take_id"),
-                mode=str(data.get("mode") or "rife"),
-                rife_bridge_frames=int(data.get("rife_bridge_frames") or 5),
-                rife_backend=str(data.get("rife_backend") or "auto"),
-                preserve_duration=bool(data.get("preserve_duration", False)),
-                max_search_sec=float(data.get("max_search_sec", 0.5)),
-                structure_threshold=float(data.get("structure_threshold", 0.38)),
-                coverage_threshold=float(data.get("coverage_threshold", 0.08)),
-                release_seconds=float(data.get("release_seconds", 0.8)),
-                retry_policy=str(data.get("retry_policy") or "off"),
-            )
-            res["state"] = _build_project_state_payload(project)
+            data = await request.json()
+            res = await asyncio.to_thread(handle_repair_seam_request, data)
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)

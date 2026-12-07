@@ -9,7 +9,7 @@
 </p>
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v5.8.4-emerald.svg)](https://github.com/AharaOoO/ComfyUI-Acheng-ShotVault/releases)
+[![Release](https://img.shields.io/badge/Release-v5.8.5-emerald.svg)](https://github.com/AharaOoO/ComfyUI-Acheng-ShotVault/releases)
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Custom%20Nodes-orange.svg)](https://github.com/comfyanonymous/ComfyUI)
 [![Python](https://img.shields.io/badge/Python-%E2%89%A53.10-3776AB.svg)](https://www.python.org/)
 
@@ -109,9 +109,18 @@ pip install -r ComfyUI/custom_nodes/ComfyUI-Acheng-ShotVault/requirements.txt
 This repository bundles the MIT-licensed lightweight `seam_bridge/models/rife422lite_fp32.onnx` (~18.5 MB, based on [Practical-RIFE](https://github.com/hzwer/ECCV2022-RIFE)) so `AchengSeamBridge` and `AchengFuzzPuppyClipMerge` work out of the box once `onnxruntime` (or `onnxruntime-gpu`) is installed in your ComfyUI Python environment.
 
 Lookup order:
+- `SHOTVAULT_RIFE_ONNX_PATH` environment variable (optional explicit override for Docker/cloud)
 - `ComfyUI/custom_nodes/ComfyUI-Acheng-ShotVault/seam_bridge/models/rife422lite_fp32.onnx` (bundled)
-- `ComfyUI/models/rife/rife422lite_fp32.onnx` (optional shared override)
+- `folder_paths.models_dir/rife/rife422lite_fp32.onnx` and `ComfyUI/models/rife/rife422lite_fp32.onnx` (cloud model mounts / shared override)
 - Locally installed `ComfyUI-Frame-Interpolation` RIFE VFI `.pth` weights (fallback)
+
+### Cloud & RunningHub Deployment Notes
+
+- **Dedicated persistent containers (Local / AutoDL / RunPod)**: Full interactive feature set works out of the box, including `ShotVaultPlan` historical take gallery, bidirectional single-shot reroll, and on-demand Director Console seam repair.
+- **Serverless workflow APIs (e.g., RunningHub)**:
+  - Use `ShotVaultPlan` → `easy forLoop` + `ShotVaultLoopDispatch` → `ShotVaultSave` → `ShotVaultAssemble` → native **`SaveVideo`** so one stateless API run generates and returns the assembled MP4 URL (optionally wire `ShotVaultSave.video` to `SaveVideo` if per-shot outputs are needed).
+  - Pass a unique `project_name` per API call to avoid warm-container state collisions, keep `ShotVaultSave.auto_queue_next = False`, and optionally set `SHOTVAULT_DISABLE_AUTO_QUEUE=1` to hard-disable queue-head injection.
+  - If a cloud platform prefers externalized weights, mount `rife422lite_fp32.onnx` under `models/rife/rife422lite_fp32.onnx` (or point `SHOTVAULT_RIFE_ONNX_PATH` to it).
 
 ---
 

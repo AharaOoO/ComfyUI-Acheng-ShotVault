@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import math
+import os
 import threading
 from pathlib import Path
 from typing import Any, Optional
@@ -923,14 +924,38 @@ def blend_overlap_antighost(frame_a_u8: np.ndarray, frame_b_u8: np.ndarray, alph
 # ---------------------------------------------------------------------------
 
 def default_onnx_rife_path() -> Path:
+    env_override = str(os.environ.get("SHOTVAULT_RIFE_ONNX_PATH") or "").strip()
+    candidates: list[Path] = []
+    if env_override:
+        candidates.append(Path(env_override))
+    candidates.append(_MODEL_DIR / "rife422lite_fp32.onnx")
+
+    # Honor ComfyUI folder_paths (supports cloud mounted model volumes / extra_model_paths.yaml)
+    try:
+        import folder_paths  # type: ignore
+
+        models_dir = getattr(folder_paths, "models_dir", None)
+        if models_dir:
+            candidates.append(Path(models_dir) / "rife" / "rife422lite_fp32.onnx")
+            candidates.append(Path(models_dir) / "vfi" / "rife422lite_fp32.onnx")
+        get_fp = getattr(folder_paths, "get_folder_paths", None)
+        if callable(get_fp):
+            for key in ("rife", "vfi"):
+                try:
+                    for folder in get_fp(key) or ():
+                        candidates.append(Path(folder) / "rife422lite_fp32.onnx")
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
     repo_root = Path(__file__).resolve().parent.parent
     custom_nodes_dir = repo_root.parent
     comfy_root = custom_nodes_dir.parent
-    candidates = [
-        _MODEL_DIR / "rife422lite_fp32.onnx",
+    candidates.extend([
         comfy_root / "models" / "rife" / "rife422lite_fp32.onnx",
         custom_nodes_dir / "ComfyUI-Acheng-SeamBridge" / "models" / "rife422lite_fp32.onnx",
-    ]
+    ])
     for cand in candidates:
         if cand.is_file():
             return cand
@@ -938,7 +963,14 @@ def default_onnx_rife_path() -> Path:
 
 
 def _get_onnx_session(model_path: Path):
-    import onnxruntime as ort
+    try:
+        import onnxruntime as ort
+    except ImportError as exc:
+        raise RuntimeError(
+            "ONNX RIFE backend requires `onnxruntime` (or `onnxruntime-gpu` for CUDA). "
+            "Install via `pip install onnxruntime-gpu` (GPU) or `pip install onnxruntime` (CPU). / "
+            "内置 ONNX RIFE 接缝修复需要安装 onnxruntime-gpu（显卡加速）或 onnxruntime（CPU）。"
+        ) from exc
 
     avail = ort.get_available_providers()
     providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in avail] or ["CPUExecutionProvider"]

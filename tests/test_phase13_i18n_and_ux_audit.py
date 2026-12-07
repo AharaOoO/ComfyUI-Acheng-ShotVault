@@ -139,7 +139,7 @@ class TestPhase13I18nAndUxAudit(unittest.TestCase):
                 f"{name}.CATEGORY must start with 'Acheng-ShotVault/', got {getattr(cls, 'CATEGORY', None)!r}",
             )
         pyproj = open(os.path.join(REPO_ROOT, "pyproject.toml"), "r", encoding="utf-8").read()
-        self.assertIn('name = "comfyui-acheng-shotvault"', pyproj)
+        self.assertIn('name = "acheng-shotvault"', pyproj)
         self.assertIn('DisplayName = "ComfyUI-Acheng-ShotVault"', pyproj)
 
     def test_backend_bilingual_contracts_and_clean_defaults(self):

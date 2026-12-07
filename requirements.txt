@@ -1,11 +1,13 @@
-# Core runtime dependencies (typically pre-installed in standard ComfyUI environments)
-torch>=2.1.0
+# Core runtime dependencies (torch is intentionally omitted; always provided by host ComfyUI CUDA env)
 numpy>=1.24.0
 Pillow>=10.0.0
 safetensors>=0.4.0
 av>=12.0.0
+imageio-ffmpeg>=0.5.1
 send2trash>=1.8.0
 opencv-python-headless>=4.8.0
 
-# Optional: enables ONNX RIFE backend in AchengSeamBridge / AchengFuzzPuppyClipMerge
+# Optional: enables ONNX RIFE backend for bundled seam_bridge/models/rife422lite_fp32.onnx.
+# Kept optional to avoid clobbering pre-installed `onnxruntime-gpu` in CUDA cloud containers (e.g., RunningHub).
+# Install `onnxruntime-gpu>=1.17.0` (CUDA) or `onnxruntime>=1.17.0` (CPU) if not already present.
 # onnxruntime>=1.17.0

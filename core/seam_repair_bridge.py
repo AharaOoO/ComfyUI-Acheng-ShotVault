@@ -1,7 +1,8 @@
 """On-demand single-seam FuzzPuppy repair bridge for ShotVault Director Console & Assembler.
 
-Reuses `ComfyUI-Acheng-SeamBridge/fuzzpuppy_engine.py` directly as the single source of truth
-so there is zero duplicated algorithm code between #188 and the Director Console.
+Reuses the bundled `seam_bridge/fuzzpuppy_engine.py` directly as the single source of truth
+(with legacy fallback to a sibling `ComfyUI-Acheng-SeamBridge` repo if present) so a clean
+single `git clone` works out of the box with zero duplicated algorithm code.
 """
 
 from __future__ import annotations
@@ -27,12 +28,30 @@ def _load_fuzzpuppy_engine():
     global _FP_ENGINE_MOD
     if _FP_ENGINE_MOD is not None:
         return _FP_ENGINE_MOD
+
+    # 1) Preferred: bundled seam_bridge package (shares _ONNX_SESSION_CACHE singleton)
+    try:
+        from ..seam_bridge import fuzzpuppy_engine as bundled_mod  # type: ignore
+
+        _FP_ENGINE_MOD = bundled_mod
+        return _FP_ENGINE_MOD
+    except Exception:
+        pass
+
+    # 2) Fallback: file-based lookup (bundled seam_bridge first, legacy sibling repo last)
     this_dir = os.path.dirname(os.path.abspath(__file__))
-    custom_nodes_dir = os.path.dirname(os.path.dirname(this_dir))
-    seam_pkg = os.path.join(custom_nodes_dir, "ComfyUI-Acheng-SeamBridge")
-    engine_py = os.path.join(seam_pkg, "fuzzpuppy_engine.py")
-    if not os.path.isfile(engine_py):
-        raise FileNotFoundError(f"ComfyUI-Acheng-SeamBridge engine not found at {engine_py}")
+    pkg_root = os.path.dirname(this_dir)
+    custom_nodes_dir = os.path.dirname(pkg_root)
+    candidates = (
+        os.path.join(pkg_root, "seam_bridge", "fuzzpuppy_engine.py"),
+        os.path.join(custom_nodes_dir, "ComfyUI-Acheng-SeamBridge", "fuzzpuppy_engine.py"),
+    )
+    engine_py = next((p for p in candidates if os.path.isfile(p)), "")
+    if not engine_py:
+        raise FileNotFoundError(
+            "ShotVault seam repair engine not found in bundled `seam_bridge/fuzzpuppy_engine.py` "
+            f"or legacy sibling repo: {candidates}"
+        )
     spec = importlib.util.spec_from_file_location("acheng_seambridge_fuzzpuppy_engine", engine_py)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Unable to load fuzzpuppy_engine from {engine_py}")

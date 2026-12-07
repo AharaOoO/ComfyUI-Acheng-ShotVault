@@ -35,7 +35,8 @@ from shotvault_pkg.core.vault_store import VaultStore
 
 
 def _load_seam_bridge():
-    sb_dir = os.path.join(PARENT, "ComfyUI-Acheng-SeamBridge")
+    bundled_dir = os.path.join(ROOT, "seam_bridge")
+    sb_dir = bundled_dir if os.path.isfile(os.path.join(bundled_dir, "__init__.py")) else os.path.join(PARENT, "ComfyUI-Acheng-SeamBridge")
     spec = importlib.util.spec_from_file_location(
         "acheng_sb_pkg", os.path.join(sb_dir, "__init__.py"), submodule_search_locations=[sb_dir]
     )

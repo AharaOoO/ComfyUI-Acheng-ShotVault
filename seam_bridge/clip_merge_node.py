@@ -162,10 +162,21 @@ except ImportError:
     merge_clips_fuzzpuppy = _fp_mod.merge_clips_fuzzpuppy
 
 
+def _require_video_from_list(InputImpl):
+    vfl = getattr(InputImpl, "VideoFromList", None)
+    if vfl is None:
+        raise RuntimeError(
+            "AchengFuzzPuppyClipMerge requires a newer ComfyUI with `comfy_api.latest.InputImpl.VideoFromList`. "
+            "Please update ComfyUI core. / 请将 ComfyUI 升级到支持 comfy_api.latest.InputImpl.VideoFromList 的版本。"
+        )
+    return vfl
+
+
 def _unpack_video_chunks(video) -> list:
     from comfy_api.latest import InputImpl
 
-    if isinstance(video, InputImpl.VideoFromList):
+    vfl = getattr(InputImpl, "VideoFromList", None)
+    if vfl is not None and isinstance(video, vfl):
         return list(video.videos)
     return [video]
 
@@ -293,7 +304,8 @@ def _make_video_chunk(
         chroma_subsampling=chroma_subsampling,
     )
     # Encode into a self-contained stream chunk matching ComfyUI VideoFromList signature
-    wrapped = InputImpl.VideoFromList([comp], codec=codec_enum)
+    vfl = _require_video_from_list(InputImpl)
+    wrapped = vfl([comp], codec=codec_enum)
     return wrapped.videos[0]
 
 

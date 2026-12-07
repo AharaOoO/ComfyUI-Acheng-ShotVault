@@ -9,7 +9,7 @@
 </p>
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v5.8.4-emerald.svg)](https://github.com/AharaOoO/ComfyUI-Acheng-ShotVault/releases)
+[![Release](https://img.shields.io/badge/Release-v5.8.5-emerald.svg)](https://github.com/AharaOoO/ComfyUI-Acheng-ShotVault/releases)
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Custom%20Nodes-orange.svg)](https://github.com/comfyanonymous/ComfyUI)
 [![Python](https://img.shields.io/badge/Python-%E2%89%A53.10-3776AB.svg)](https://www.python.org/)
 
@@ -109,9 +109,18 @@ pip install -r ComfyUI/custom_nodes/ComfyUI-Acheng-ShotVault/requirements.txt
 本仓库已直接内置 MIT 开源许可的轻量级插帧权重 `seam_bridge/models/rife422lite_fp32.onnx`（约 18.5 MB，源自 [Practical-RIFE](https://github.com/hzwer/ECCV2022-RIFE)），只要你的 ComfyUI Python 环境已安装 `onnxruntime`（或 `onnxruntime-gpu`），即可开箱使用 `AchengSeamBridge` / `AchengFuzzPuppyClipMerge` 的 RIFE 接缝修复功能。
 
 模型查找顺序：
+- 环境变量 `SHOTVAULT_RIFE_ONNX_PATH`（可选，适合云端/Docker 显式指定）
 - `ComfyUI/custom_nodes/ComfyUI-Acheng-ShotVault/seam_bridge/models/rife422lite_fp32.onnx`（已内置）
-- `ComfyUI/models/rife/rife422lite_fp32.onnx`（可选共享覆盖目录）
+- `folder_paths.models_dir/rife/rife422lite_fp32.onnx` 与 `ComfyUI/models/rife/rife422lite_fp32.onnx`（云端模型库/共享覆盖目录）
 - 已安装的 `ComfyUI-Frame-Interpolation` 本地 `.pth` 权重（自动回退）
+
+### 云端部署与 RunningHub 使用说明
+
+- **独占常驻容器（本地 / AutoDL / RunPod 等）**：支持 100% 全部功能，包括 `ShotVaultPlan` 可视化历史分段库、选 Take、双向单段重抽与导演台接缝修复。
+- **Serverless 云端工作流 API（如 RunningHub）**：
+  - 推荐走 `ShotVaultPlan` → `easy forLoop` + `ShotVaultLoopDispatch` → `ShotVaultSave` → `ShotVaultAssemble` → 原生 **`SaveVideo`**，单次 API 请求完成全片生成并由原生 `SaveVideo` 返回最终 MP4 URL（如需按镜取回单段视频，也可同步把 `ShotVaultSave.video` 接原生 `SaveVideo`）。
+  - 每次 API 调用请通过 `nodeInfoList` 传入唯一 `project_name` 避免热容器复用时状态撞车，并保持 `ShotVaultSave.auto_queue_next = False`（云端可设置 `SHOTVAULT_DISABLE_AUTO_QUEUE=1` 强制禁用队列头自动续排）。
+  - 若云端平台审核不建议代码仓携带 `.onnx`，可将模型上传至平台模型库并挂载到 `models/rife/rife422lite_fp32.onnx`（或设置 `SHOTVAULT_RIFE_ONNX_PATH`），节点会自动识别。
 
 ---
 

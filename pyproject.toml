@@ -1,12 +1,25 @@
 [project]
-name = "comfyui-acheng-shotvault"
+name = "acheng-shotvault"
 description = "Production-grade ComfyUI node suite for MiniMax H3 long-form multi-shot video planning, lossless continuation, bidirectional bridge single-shot reroll, experimental seam repair, and manifest-verified master assembly."
-version = "5.8.4"
-license = { text = "GPL-3.0-only" }
+version = "5.8.5"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [
   { name = "AchengOoO (AharaOoO)" }
 ]
+dependencies = [
+  "numpy>=1.24.0",
+  "Pillow>=10.0.0",
+  "safetensors>=0.4.0",
+  "av>=12.0.0",
+  "imageio-ffmpeg>=0.5.1",
+  "send2trash>=1.8.0",
+  "opencv-python-headless>=4.8.0",
+]
+
+[project.optional-dependencies]
+onnx = ["onnxruntime>=1.17.0"]
+onnx-gpu = ["onnxruntime-gpu>=1.17.0"]
 
 [project.urls]
 Repository = "https://github.com/AharaOoO/ComfyUI-Acheng-ShotVault"

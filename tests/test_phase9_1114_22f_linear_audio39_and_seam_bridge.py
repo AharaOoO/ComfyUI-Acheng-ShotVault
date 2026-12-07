@@ -49,8 +49,13 @@ from ComfyUI_Universal_ShotVault_TestPkg.core.seam_and_color import (  # noqa: E
     trim_av_sync,
 )
 
-# Load AchengSeamBridge directly from sibling custom node package
-_SB_PATH = os.path.join(_CUSTOM_NODES_DIR, "ComfyUI-Acheng-SeamBridge", "seam_bridge.py")
+# Load AchengSeamBridge from bundled seam_bridge (fallback to legacy sibling repo)
+_BUNDLED_SB_DIR = os.path.join(_PKG_DIR, "seam_bridge")
+_SB_PATH = (
+    os.path.join(_BUNDLED_SB_DIR, "seam_bridge.py")
+    if os.path.isfile(os.path.join(_BUNDLED_SB_DIR, "seam_bridge.py"))
+    else os.path.join(_CUSTOM_NODES_DIR, "ComfyUI-Acheng-SeamBridge", "seam_bridge.py")
+)
 _sb_spec = importlib.util.spec_from_file_location("acheng_seam_bridge_mod", _SB_PATH)
 _sb_mod = importlib.util.module_from_spec(_sb_spec)
 _sb_spec.loader.exec_module(_sb_mod)

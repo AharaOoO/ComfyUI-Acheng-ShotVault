@@ -131,7 +131,11 @@ class TestPhase8AutoColorLockRifeBridgeAndAestheticWf(unittest.TestCase):
         self.assertLess(corner_out_r, corner_out_b)
 
     def test_zero_delta_real_rife49_micro_bridge_on_pose_jump(self):
-        self.assertIsNotNone(rb_mod.load_cached_rife())
+        has_rife = (
+            rb_mod.load_cached_rife() is not None
+            or os.path.isfile(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seam_bridge", "models", "rife422lite_fp32.onnx"))
+        )
+        self.assertTrue(has_rife)
         trim_n = sv_pkg.NODE_CLASS_MAPPINGS["ShotVaultSeamTrim"]()
 
         # Smooth sequence -> must NOT trigger RIFE
@@ -167,7 +171,7 @@ class TestPhase8AutoColorLockRifeBridgeAndAestheticWf(unittest.TestCase):
         out_j, out_aud = trim_n.trim_and_match(curr_jump, -1, -1, "auto_dual_mkl_lab", 14, "0.75, 0.45, 0.18", audio=aud, reference_clean_tail=ref_sub, shot_pipe=pipe_j, rife_bridge_mode="auto_jump_rife", bridge_max_frames=4)
         r_rep = pipe_j["last_seam_trim_report"]["rife"]
         self.assertTrue(r_rep["applied_rife"])
-        self.assertEqual(r_rep["backend"], "rife")
+        self.assertIn(r_rep["backend"], ("rife", "rife_onnx"))
         self.assertEqual(tuple(out_j.shape), tuple(curr_jump.shape))
         self.assertEqual(int(out_aud["waveform"].shape[-1]), int(aud["waveform"].shape[-1]))
         raw_jump_diff = float((curr_jump[0] - ref_sub[-1]).abs().mean().item())

@@ -150,6 +150,27 @@ def _dis_optical_flow_bridge(frame_a: torch.Tensor, frame_b: torch.Tensor, num_f
     return torch.from_numpy(np.stack(frames, axis=0)).to(device=frame_a.device, dtype=frame_a.dtype)
 
 
+def _onnx_rife_bridge(frame_a: torch.Tensor, frame_b: torch.Tensor, num_frames: int) -> Optional[torch.Tensor]:
+    """Use bundled `seam_bridge/models/rife422lite_fp32.onnx` via fuzzpuppy_engine when local `.pth` is unavailable."""
+    try:
+        from ..seam_bridge.fuzzpuppy_engine import run_rife_onnx  # type: ignore
+    except Exception:
+        return None
+    try:
+        a_u8 = np.ascontiguousarray(
+            np.round(frame_a.squeeze(0)[..., :3].detach().cpu().float().clamp(0.0, 1.0).numpy() * 255.0).astype(np.uint8)
+        )
+        b_u8 = np.ascontiguousarray(
+            np.round(frame_b.squeeze(0)[..., :3].detach().cpu().float().clamp(0.0, 1.0).numpy() * 255.0).astype(np.uint8)
+        )
+        out_u8 = run_rife_onnx(a_u8, b_u8, int(num_frames))
+        return (
+            torch.from_numpy(np.ascontiguousarray(out_u8)).float() / 255.0
+        ).to(device=frame_a.device, dtype=frame_a.dtype)
+    except Exception:
+        return None
+
+
 def synthesize_bridge_frames(
     frame_a: torch.Tensor,
     frame_b: torch.Tensor,
@@ -190,6 +211,10 @@ def synthesize_bridge_frames(
             return stacked, "rife"
         except Exception:
             pass
+
+    onnx_frames = _onnx_rife_bridge(fa, fb, int(num_frames))
+    if onnx_frames is not None:
+        return onnx_frames.to(device=out_device, dtype=out_dtype), "rife_onnx"
 
     return _dis_optical_flow_bridge(fa, fb, int(num_frames)), "dis_flow_fallback"
 
